@@ -1,0 +1,26 @@
+# Minimal SearXNG settings — enables JSON API for programmatic clients.
+# Mounted by docker-compose into /etc/searxng/settings.yml.
+
+use_default_settings: true
+
+server:
+  secret_key: "local-lens-dev-secret-change-in-prod"
+  limiter: false                  # disable rate limiter for local dev
+  image_proxy: false
+
+ui:
+  static_use_hash: false
+
+search:
+  formats:
+    - html
+    - json                        # << critical: SearXNG hides json by default
+  default_lang: "en"
+  safe_search: 1
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0
+
+# Tighten engine list to fast aggregators if you want.
+# Default uses ~50 engines; that's fine for production but trim for speed.

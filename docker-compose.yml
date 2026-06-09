@@ -1,0 +1,62 @@
+# Spin up backend + frontend + SearXNG with one command:
+#   docker compose up --build
+# Then open http://localhost:8080
+#
+# GROQ_API_KEY must be in your shell or in .env at compose level.
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    ports:
+      - "8888:8080"
+    environment:
+      - BASE_URL=http://localhost:8888/
+      - INSTANCE_NAME=LocalLens-SearXNG
+    volumes:
+      - ./searxng-config:/etc/searxng:rw
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-}
+      - LANGFUSE_HOST=${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      # Override config.yaml searxng.url from outside the container:
+      - SEARXNG_URL=${SEARXNG_URL:-http://searxng:8080}
+    ports:
+      - "8000:8000"
+    volumes:
+      - cache:/app/.cache
+    depends_on:
+      searxng:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  cache:

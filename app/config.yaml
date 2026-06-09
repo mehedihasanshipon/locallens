@@ -1,0 +1,79 @@
+# LocalLens runtime config. Edit weights/models here, never hard-code in Python.
+
+llm:
+  primary: groq           # ollama | groq  -- groq default for 8GB RAM machines
+  ollama_model: llama3.2:3b
+  ollama_base_url: http://localhost:11434
+  groq_model: llama-3.1-8b-instant
+  temperature_intent: 0.0     # deterministic for structured output
+  temperature_summary: 0.2    # mild creativity for readable summaries
+
+scoring:
+  weights:
+    rating: 0.40
+    review_count: 0.30
+    sentiment: 0.20
+    recency: 0.10
+    semantic: 0.0          # 0 = no contribution; set >0 when semantic.enabled: true
+  # Category-specific overrides applied on top of base weights.
+  category_overrides:
+    affordable:
+      review_count: 0.40
+      rating: 0.30
+
+sentiment:
+  backend: groq             # groq | huggingface  (huggingface = local distilbert, ~300MB RAM)
+  max_reviews_per_business: 3   # snippets per business; tighter = fewer Groq tokens
+
+categorizer:
+  enabled: false            # extra LLM call per thin OSM candidate. Off by default to stay under Groq 6000 TPM.
+
+semantic:
+  enabled: false            # sentence-transformer embeddings (~80MB model). Off by default for 8GB RAM machines.
+  weight_when_enabled: 0.15 # When on, redistributes scoring weights to give semantic this share.
+
+cache:
+  dir: .cache
+  ttl_seconds: 86400        # 24h
+
+overpass:
+  url: https://overpass-api.de/api/interpreter
+  timeout_seconds: 25
+
+# SearXNG — primary web-search backbone for info mode + discover fallback.
+# Self-host:  docker compose up searxng        (added in docker-compose.yml)
+# Or public:  https://searx.be / https://search.inetol.net / https://priv.au
+# Pick from https://searx.space/ if defaults are slow.
+searxng:
+  url: http://localhost:8888                  # Local docker default
+  fallback_urls:
+    - https://searx.be
+    - https://search.inetol.net
+    - https://priv.au
+  default_language: en
+  default_country: ""                         # Empty = no bias; ISO code like 'BD' biases results
+
+nominatim:
+  url: https://nominatim.openstreetmap.org/search
+  user_agent: LocalLens/0.1 (learning project)
+
+ip_geo:
+  url: http://ip-api.com/json/
+
+# Map free-text categories → OSM tag filters.
+# Add more as you discover them: https://wiki.openstreetmap.org/wiki/Map_features
+osm_category_map:
+  sushi: '["cuisine"~"sushi|japanese"]'
+  restaurant: '["amenity"="restaurant"]'
+  cafe: '["amenity"="cafe"]'
+  coffee: '["amenity"="cafe"]'
+  bar: '["amenity"="bar"]'
+  grocery: '["shop"~"supermarket|convenience|grocery"]'
+  dentist: '["amenity"="dentist"]'
+  doctor: '["amenity"="doctors"]'
+  gym: '["leisure"="fitness_centre"]'
+  yoga: '["leisure"="fitness_centre"]'
+  meditation: '["amenity"="place_of_worship"]'
+  coworking: '["amenity"="coworking_space"]'
+  tax: '["office"~"tax_advisor|accountant|financial"]'
+  pharmacy: '["amenity"="pharmacy"]'
